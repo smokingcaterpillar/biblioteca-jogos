@@ -1,0 +1,12 @@
+{
+  "productName": "Biblioteca de Jogos",
+  "version": "0.1.0",
+  "identifier": "com.biblioteca.jogos",
+  "build": { "frontendDist": "../src" },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [{ "title": "Biblioteca de Jogos", "width": 1280, "height": 720 }],
+    "security": { "csp": null }
+  },
+  "bundle": { "icon": ["icons/icon.ico", "icons/icon.png"] }
+}
