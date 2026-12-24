@@ -1,4 +1,4 @@
-# Biblioteca de Jogos
+# Games-Shelf
 
 Aplicativo desktop em **Rust + Tauri** para reunir jogos da **Steam**, **Epic Games**, **GOG** e jogos adicionados manualmente em uma única interface, com suporte a controle de Xbox.
 
