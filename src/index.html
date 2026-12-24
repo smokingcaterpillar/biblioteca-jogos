@@ -76,9 +76,12 @@ button:not(.capa):active{filter:brightness(.8);scale:.95}
 .arte-op:hover{border-color:var(--ac)}.arte-op img{width:100%;height:100%;object-fit:cover;display:block}
 .arte-op.logo img{object-fit:contain;padding:8px}
 #arte-msg{font-size:13px;opacity:.85;min-height:18px}
+#soltar{position:fixed;inset:12px;z-index:40;display:grid;place-items:center;border:4px dashed var(--ac);border-radius:20px;background:#000c;font-size:30px;font-weight:700;pointer-events:none}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:41;padding:12px 22px;border-radius:99px;background:color-mix(in srgb,var(--pn) 92%,transparent);border:1px solid var(--ac);box-shadow:0 8px 24px #0008;max-width:80vw}
 .ficha:empty{display:none}.ficha small{color:var(--ac);font-size:11px;font-weight:700;letter-spacing:1.5px}.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.tags span{padding:4px 10px;border-radius:8px;background:#8882;border:1px solid #8883;font-size:13px}
 </style></head><body>
 <div id="fundo"></div>
+<div id="soltar" hidden>Solte o .exe para adicionar o jogo</div><div id="toast" hidden></div>
 <div id="painel" hidden>
 <nav><h3>CONFIGURAÇÕES</h3><button data-s="s1" class="on">Conta</button><button data-s="s2">Aparência</button><button data-s="s3">Adicionar jogo</button><button data-s="s4">Armazenamento</button><button id="fechar">← Voltar</button></nav>
 <section>
@@ -94,7 +97,7 @@ button:not(.capa):active{filter:brightness(.8);scale:.95}
 <input id="sgdb-chave" type="password" placeholder="Chave da API do SteamGridDB"><button id="save-sgdb">Salvar chave SteamGridDB</button>
 <small>Pegue grátis em steamgriddb.com &gt; Preferences &gt; API. Fica salva no Cofre de Credenciais do Windows.</small></div>
 <div id="s2" hidden><h2>Aparência</h2><b>Tema</b><select id="tema"></select></div>
-<div id="s3" hidden><h2>Adicionar jogo</h2><input id="mnome" placeholder="Nome"><input id="mexe" placeholder="Caminho do .exe"><button id="add">Adicionar</button></div>
+<div id="s3" hidden><h2>Adicionar jogo</h2><p><b>Jeito mais fácil:</b> arraste o arquivo .exe do jogo para qualquer lugar da janela.</p><input id="mnome" placeholder="Nome (opcional)"><input id="mexe" placeholder="Caminho completo do .exe (ex.: A:\Jogos\Jogo\Jogo.exe)"><button id="add">Adicionar</button></div>
 <div id="s4" hidden><h2>Armazenamento</h2><div id="discos"></div></div>
 <small id="aviso"></small></section></div>
 <header>
@@ -240,7 +243,8 @@ async function armazenamento(){
 document.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-s]").forEach(x=>{x.classList.toggle("on",x===b);$(x.dataset.s).hidden=x!==b});if(b.dataset.s==="s4")armazenamento()});
 $("fechar").onclick=()=>$("painel").hidden=true;
 // Junta a lista das contas com a local: completa o que falta (capas, horas, detalhes) sem duplicar
-function misturar(base,lst){const m=new Map(base.map(j=>[j.chave,j]));for(const j of lst){const o=m.get(j.chave);if(!o){base.push(j);m.set(j.chave,j)}else for(const k of["capa","hero","logo","dev","lancamento","minutos","instalar"])o[k]??=j[k]}}
+const nrm=s=>(s||"").toLowerCase().replace(/[^\p{L}\p{N}]/gu,"");
+function misturar(base,lst){const m=new Map(base.map(j=>[j.chave,j]));for(const j of lst){const o=m.get(j.chave)||base.find(b=>b.launcher===j.launcher&&b.instalado&&((j.catalogo&&b.catalogo===j.catalogo)||nrm(b.nome)===nrm(j.nome)));if(!o){base.push(j);m.set(j.chave,j)}else{if(o.chave!==j.chave&&j.nome)o.nome=j.nome;for(const k of["capa","hero","logo","dev","lancamento","minutos","instalar","catalogo"])o[k]??=j[k]}}}
 async function mostrar(base){
  const arts=await invoke("artes_personalizadas").catch(()=>({}));
  todos=base.map(j=>{const a=arts[j.chave];return {...j,customCapa:a?.capa,customHero:a?.hero,customLogo:a?.logo}});
@@ -251,6 +255,7 @@ async function carregar(){
  const base=[...await invoke("listar_jogos"),...manuais()];$("aviso").textContent="";cache.clear();
  base.forEach(j=>{if(j.caminho)j.disco=j.caminho.slice(0,2).toUpperCase()});
  await mostrar(base);
+ manuais().filter(m=>m.bytes==null).forEach(m=>invoke("medir_jogo",{caminho:m.caminho}).then(r=>{localStorage.manuais=JSON.stringify(manuais().map(x=>x.chave===m.chave?{...x,bytes:r.bytes,pasta:r.pasta}:x));base.filter(x=>x.chave===m.chave).forEach(x=>{x.bytes=r.bytes;x.pasta=r.pasta});const t=todos.find(x=>x.chave===m.chave);if(t){t.bytes=r.bytes;t.pasta=r.pasta;if(lista[sel]===t)escolher(sel)}}).catch(()=>{}));
  const rs=await Promise.allSettled([localStorage.chave?invoke("possuidos",{chave:localStorage.chave}):[],invoke("conta_epic"),invoke("conta_gog")]),erros=[];
  rs.forEach(r=>r.status==="fulfilled"?misturar(base,r.value):String(r.reason).includes("não conectada")||erros.push(r.reason));
  $("aviso").textContent=erros.join(" · ");
@@ -266,9 +271,20 @@ $("nav-epic").onclick=e=>{e.preventDefault();invoke("abrir",{url:"https://www.ep
 $("ok-epic").onclick=()=>invoke("epic_codigo",{codigo:$("cod-epic").value}).then(()=>{$("cod-epic").value="";conectou()}).catch(e=>$("aviso").textContent=e);
 contas();
 $("salvar").onclick=()=>{const v=$("chave").value.trim();if(v)localStorage.chave=v;carregar()};
-$("add").onclick=()=>{const nome=$("mnome").value.trim(),caminho=$("mexe").value.trim().replace(/^"|"$/g,"");
- if(!nome||!caminho.toLowerCase().endsWith(".exe")){$("aviso").textContent="Informe o nome e o caminho do .exe";return}
- localStorage.manuais=JSON.stringify([...manuais(),{chave:"manual:"+Date.now(),nome,caminho,launcher:"Manual",instalado:true}]);$("mnome").value=$("mexe").value="";carregar()};
+function toast(m){const t=$("toast");t.textContent=m;t.hidden=!m;clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,6000)}
+// Nome a partir do .exe: "NoRestForTheWicked.exe" vira "No Rest For The Wicked"
+function nomeDoExe(c){const p=c.split(/[\\/]/),stem=p.pop().replace(/\.exe$/i,""),pai=p.pop()||"";let n=/^(game|launcher|start|play|client|app|main)$/i.test(stem)?pai:stem;n=n.replace(/[-_.](win64|win32|shipping|x64|x86|dx11|dx12)\b/gi,"").replace(/[_.\-]+/g," ").replace(/([a-z\d])([A-Z])/g,"$1 $2").replace(/([A-Z]+)([A-Z][a-z])/g,"$1 $2").trim();return n||stem}
+async function adicionarManual(nome,caminho){
+ caminho=caminho.trim().replace(/^"|"$/g,"");nome=(nome||"").trim()||nomeDoExe(caminho);
+ if(!caminho.toLowerCase().endsWith(".exe"))throw "Use o arquivo .exe do jogo, não a pasta";
+ if(manuais().some(m=>m.caminho.toLowerCase()===caminho.toLowerCase()))throw nome+" já está na biblioteca";
+ const med=await invoke("medir_jogo",{caminho});
+ localStorage.manuais=JSON.stringify([...manuais(),{chave:"manual:"+Date.now()+Math.random().toString(36).slice(2,6),nome,caminho,launcher:"Manual",instalado:true,bytes:med.bytes,pasta:med.pasta}]);
+ return nome;
+}
+$("add").onclick=()=>adicionarManual($("mnome").value,$("mexe").value).then(n=>{$("mnome").value=$("mexe").value="";$("aviso").textContent=n+" adicionado!";carregar()}).catch(e=>$("aviso").textContent=e);
+window.arrastando=on=>$("soltar").hidden=!on;
+window.soltarArquivos=async paths=>{$("soltar").hidden=true;const ok=[],erros=[];for(const p of paths){try{ok.push(await adicionarManual("",p))}catch(e){erros.push(e)}}toast([ok.length?"Adicionado: "+ok.join(", "):"",...erros].filter(Boolean).join(" · "));if(ok.length)carregar()};
 document.querySelectorAll("header button,#play,#ler,#painel button").forEach(b=>{b.onmousemove=paralaxe;b.onmouseleave=()=>["--rx","--ry"].forEach(p=>b.style.removeProperty(p))});
 
 

@@ -22,6 +22,14 @@ async function painel(j){
  st.value=obter("status","{}")[j.chave]||"Sem status";st.onchange=()=>gravar("status",{...obter("status","{}"),[j.chave]:st.value});
  const cs=el("div","","chips");Object.keys(c).forEach(n=>{const b=el("button",n,c[n].includes(j.chave)?"on":"");b.onclick=()=>{c[n]=c[n].includes(j.chave)?c[n].filter(x=>x!==j.chave):[...c[n],j.chave];gravar("colecoes",c);barra();painel(j)};cs.append(b)});
  const ficha=el("div","","ficha");mais.append(st,cs,ficha);
+ if(j.launcher==="Manual"){
+  const box=el("div","","acoes"),ren=el("button","Renomear"),rem=el("button","Remover da biblioteca");box.append(ren,rem);mais.append(box);
+  const salvarM=f=>{localStorage.manuais=JSON.stringify(f(manuais()));carregar()};
+  ren.onclick=()=>{const i=el("input");i.value=j.nome;box.replaceChildren(i);i.focus();i.onkeydown=e=>{if(e.key==="Enter"&&i.value.trim())salvarM(l=>l.map(m=>m.chave===j.chave?{...m,nome:i.value.trim()}:m));else if(e.key==="Escape")painel(j)}};
+  rem.onclick=()=>{if(!rem.dataset.ok){rem.dataset.ok=1;rem.textContent="Clique de novo para confirmar";return}
+   const c2=colecoes();for(const n in c2)c2[n]=c2[n].filter(x=>x!==j.chave);gravar("colecoes",c2);
+   const s=obter("status","{}");delete s[j.chave];gravar("status",s);toast(j.nome+" removido da biblioteca");salvarM(l=>l.filter(m=>m.chave!==j.chave))};
+ }
  const campo=(rotulo,valores)=>{const c=el("div"),t=el("div","","tags");valores.forEach(v=>t.append(el("span",v)));c.append(el("small",rotulo),t);ficha.append(c)};
  if(j.tambem)campo("TAMBÉM NA",j.tambem);
  if(j.appid){const d=await invoke("detalhe",{id:j.appid});if(d&&lista[sel]===j){campo("LANÇAMENTO",[d.release_date?.date||"—"]);campo("DESENVOLVEDORA",d.developers||["—"])}}

@@ -193,7 +193,7 @@ pub fn conta_epic() -> Result<Vec<Jogo>, String> {
             chave: format!("epic:{app}"), nome, launcher: "Epic", instalado: false,
             minutos: horas.get(app).map(|s| (s / 60) as u32),
             capa: texto(m, "capa"), hero: texto(m, "hero"), logo: texto(m, "logo"), dev: lista(m, "dev"), lancamento: texto(m, "data"),
-            instalar: Some(format!("com.epicgames.launcher://apps/{ns}%3A{id}%3A{app}?action=install")),
+            instalar: Some(format!("com.epicgames.launcher://apps/{ns}%3A{id}%3A{app}?action=install")), catalogo: Some(id.into()),
             ..Default::default()
         })
     }).collect())

@@ -11,7 +11,9 @@ use winreg::{enums::HKEY_LOCAL_MACHINE, RegKey};
 #[derive(Serialize, Default)]
 struct Jogo { chave: String, nome: String, launcher: &'static str, appid: Option<u32>, minutos: Option<u32>, instalado: bool, bytes: Option<u64>, disco: String, ultimo: u32, pasta: String, #[serde(skip)] alvo: String,
     // Jogos das contas Epic/GOG: imagens por URL, detalhes e link para instalar
-    capa: Option<String>, hero: Option<String>, logo: Option<String>, dev: Option<Vec<String>>, lancamento: Option<String>, instalar: Option<String> }
+    capa: Option<String>, hero: Option<String>, logo: Option<String>, dev: Option<Vec<String>>, lancamento: Option<String>, instalar: Option<String>,
+    // Id do catálogo da Epic: liga o jogo instalado ao da conta
+    catalogo: Option<String> }
 
 // Horas que a própria Steam guarda no PC (não precisa de chave de API)
 fn horas_steam(steam: &Path) -> HashMap<u32, (u32, u32)> {
@@ -56,13 +58,24 @@ fn epic() -> Vec<Jogo> {
     let dados = RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey("SOFTWARE\\WOW6432Node\\Epic Games\\EpicGamesLauncher")
         .and_then(|k| k.get_value::<String, _>("AppDataPath")).map(PathBuf::from)
         .unwrap_or_else(|_| PathBuf::from("C:\\ProgramData\\Epic\\EpicGamesLauncher\\Data"));
-    let Ok(arqs) = fs::read_dir(dados.join("Manifests")) else { return vec![] };
-    arqs.flatten().filter_map(|a| {
-        let j: Value = serde_json::from_str(&fs::read_to_string(a.path()).ok()?).ok()?;
+    let mut v: Vec<Jogo> = fs::read_dir(dados.join("Manifests")).into_iter().flatten().flatten().filter_map(|a| {
+        let j: Value = serde_json::from_str(fs::read_to_string(a.path()).ok()?.trim_start_matches('\u{feff}')).ok()?;
         let app = j["AppName"].as_str()?;
         if j["AppCategories"].as_array().is_some_and(|c| c.iter().any(|x| x == "addons" || x == "engines" || x == "plugins")) { return None; }
-        Some(Jogo { chave: format!("epic:{app}"), nome: j["DisplayName"].as_str()?.into(), launcher: "Epic", appid: None, minutos: None, instalado: true, bytes: j["InstallSize"].as_u64(), disco: disco(Path::new(j["InstallLocation"].as_str().unwrap_or(""))), ultimo: 0, pasta: j["InstallLocation"].as_str().unwrap_or("").into(), alvo: format!("com.epicgames.launcher://apps/{app}?action=launch&silent=true"), ..Default::default() })
-    }).collect()
+        Some(Jogo { chave: format!("epic:{app}"), nome: j["DisplayName"].as_str()?.into(), launcher: "Epic", appid: None, minutos: None, instalado: true, bytes: j["InstallSize"].as_u64(), disco: disco(Path::new(j["InstallLocation"].as_str().unwrap_or(""))), ultimo: 0, pasta: j["InstallLocation"].as_str().unwrap_or("").into(), alvo: format!("com.epicgames.launcher://apps/{app}?action=launch&silent=true"), catalogo: j["CatalogItemId"].as_str().map(String::from), ..Default::default() })
+    }).collect();
+    // Lista de instalados do próprio launcher: cobre jogos sem manifesto
+    let dat = PathBuf::from(std::env::var("ProgramData").unwrap_or_else(|_| "C:\\ProgramData".into())).join("Epic\\UnrealEngineLauncher\\LauncherInstalled.dat");
+    if let Some(j) = fs::read_to_string(dat).ok().and_then(|t| serde_json::from_str::<Value>(t.trim_start_matches('\u{feff}')).ok()) {
+        for i in j["InstallationList"].as_array().into_iter().flatten() {
+            let (Some(app), Some(loc)) = (i["AppName"].as_str(), i["InstallLocation"].as_str()) else { continue };
+            let p = Path::new(loc);
+            if i["NamespaceId"] == "ue" || !p.is_dir() || v.iter().any(|x| x.chave == format!("epic:{app}")) { continue; }
+            let nome = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| app.into());
+            v.push(Jogo { chave: format!("epic:{app}"), nome, launcher: "Epic", instalado: true, disco: disco(p), pasta: loc.into(), alvo: format!("com.epicgames.launcher://apps/{app}?action=launch&silent=true"), ..Default::default() });
+        }
+    }
+    v
 }
 
 fn gog() -> Vec<Jogo> {
@@ -212,7 +225,7 @@ fn main() {
             let r = tauri::http::Response::builder();
             match imagem(req.uri().path()) { Some(b) => r.body(b), None => r.status(404).body(Vec::new()) }.unwrap()
         })
-        .invoke_handler(tauri::generate_handler![listar_jogos, jogar, abrir, noticias, possuidos, conquistas, instalar, executar, discos, extras::sessoes, extras::detalhe, extras::promocoes, extras::abrir_pasta, extras::tela_cheia, extras::iniciar_com_windows, contas::entrar, contas::epic_codigo, contas::contas, contas::sair, contas::conta_epic, contas::conta_gog, artes::sgdb_status, artes::sgdb_salvar, artes::sgdb_buscar_jogos, artes::sgdb_buscar_artes, artes::artes_personalizadas, artes::arte_definir, artes::arte_limpar])
+        .invoke_handler(tauri::generate_handler![listar_jogos, jogar, abrir, noticias, possuidos, conquistas, instalar, executar, discos, extras::sessoes, extras::detalhe, extras::promocoes, extras::abrir_pasta, extras::tela_cheia, extras::iniciar_com_windows, contas::entrar, contas::epic_codigo, contas::contas, contas::sair, contas::conta_epic, contas::conta_gog, artes::sgdb_status, artes::sgdb_salvar, artes::sgdb_buscar_jogos, artes::sgdb_buscar_artes, artes::artes_personalizadas, artes::arte_definir, artes::arte_limpar, extras::medir_jogo])
         .setup(|app| {
             let a = MenuItem::with_id(app, "abrir", "Abrir", true, None::<&str>)?;
             let s = MenuItem::with_id(app, "sair", "Sair", true, None::<&str>)?;
@@ -222,7 +235,20 @@ fn main() {
             extras::vigiar();
             Ok(())
         })
-        .on_window_event(|w, e| if let tauri::WindowEvent::CloseRequested { api, .. } = e { if w.label() == "main" { api.prevent_close(); let _ = w.hide(); } })
+        .on_window_event(|w, e| match e {
+            tauri::WindowEvent::CloseRequested { api, .. } if w.label() == "main" => { api.prevent_close(); let _ = w.hide(); }
+            // Arrastar .exe para a janela adiciona o jogo
+            tauri::WindowEvent::DragDrop(d) => {
+                let js = match d {
+                    tauri::DragDropEvent::Enter { .. } => "window.arrastando&&arrastando(true)".to_string(),
+                    tauri::DragDropEvent::Leave => "window.arrastando&&arrastando(false)".to_string(),
+                    tauri::DragDropEvent::Drop { paths, .. } => format!("window.soltarArquivos&&soltarArquivos({})", serde_json::to_string(paths).unwrap_or_else(|_| "[]".into())),
+                    _ => return,
+                };
+                if let Some(wv) = w.app_handle().get_webview_window("main") { let _ = wv.eval(&js); }
+            }
+            _ => {}
+        })
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o app");
 }

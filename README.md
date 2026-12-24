@@ -36,6 +36,12 @@ Aplicativo desktop em **Rust + Tauri** para reunir jogos da **Steam**, **Epic Ga
 3. Abra `biblioteca-jogos.exe`.
    - Caso o Windows exiba o aviso do SmartScreen (o executável não possui assinatura digital), clique em **Mais informações > Executar assim mesmo**.
 
+## Como adicionar jogos manualmente
+
+- **Arrastar e soltar (mais fácil):** arraste o arquivo `.exe` do jogo para qualquer lugar da janela. O nome é gerado a partir do arquivo (ex.: `NoRestForTheWicked.exe` vira **No Rest For The Wicked**) e o espaço em disco é medido automaticamente.
+- **Pelo menu:** **⚙ > Adicionar jogo**, cole o caminho completo do `.exe` (ex.: `A:\Jogos\Jogo\Jogo.exe`, não a pasta). Dica: no Explorer, `Shift + botão direito` no `.exe` > **Copiar como caminho**.
+- **Renomear / remover:** selecione o jogo manual e use **Renomear** ou **Remover da biblioteca** no painel direito (remover pede confirmação com um segundo clique).
+
 ## Como conectar as contas dos launchers
 
 Abra o app e clique no botão **⚙ (Configurações) > Conta**.

@@ -87,6 +87,27 @@ pub fn promocoes() -> Vec<Value> {
     v
 }
 
+// Tamanho da pasta de um jogo manual (sobe pastas como bin/Win64 até a raiz do jogo)
+#[tauri::command(async)]
+pub fn medir_jogo(caminho: String) -> Result<Value, String> {
+    let exe = Path::new(caminho.trim().trim_matches('"'));
+    if !exe.is_file() { return Err("Arquivo .exe não encontrado".into()); }
+    let mut raiz = exe.parent().ok_or("pasta inválida")?.to_path_buf();
+    let generica = |p: &Path| p.file_name().map(|n| n.to_string_lossy().to_lowercase())
+        .is_some_and(|n| matches!(n.as_str(), "bin" | "bin64" | "bin32" | "binaries" | "win64" | "win32" | "x64" | "x86" | "shipping" | "retail"));
+    while generica(&raiz) { match raiz.parent() { Some(p) if p.parent().is_some() => raiz = p.to_path_buf(), _ => break } }
+    fn soma(p: &Path) -> u64 {
+        fs::read_dir(p).into_iter().flatten().flatten().map(|e| match e.file_type() {
+            Ok(t) if t.is_dir() => soma(&e.path()),
+            Ok(t) if t.is_file() => e.metadata().map_or(0, |m| m.len()),
+            _ => 0,
+        }).sum()
+    }
+    // Nunca soma um disco inteiro
+    let bytes = if raiz.parent().is_none() { fs::metadata(exe).map_or(0, |m| m.len()) } else { soma(&raiz) };
+    Ok(json!({ "bytes": bytes, "pasta": raiz.to_string_lossy() }))
+}
+
 #[tauri::command]
 pub fn abrir_pasta(pasta: String) -> Result<(), String> {
     if !Path::new(&pasta).is_dir() { return Err("Pasta não encontrada".into()); }
