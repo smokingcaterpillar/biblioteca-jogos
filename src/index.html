@@ -63,6 +63,19 @@ button:not(.capa):active{filter:brightness(.8);scale:.95}
 #mais{display:flex;flex-direction:column;gap:10px}#mais select{width:100%}
 .ficha{margin:4px 0;padding:14px;border-radius:14px;background:linear-gradient(135deg,color-mix(in srgb,var(--ac) 16%,transparent),#8881);border:1px solid #8883;display:flex;flex-direction:column;gap:12px}
 .conta{display:flex;align-items:center;gap:10px}.conta span{flex:1;opacity:.8}#painel a{color:var(--ac)}
+.conta{display:flex;align-items:center;gap:10px}.conta span{flex:1;opacity:.8}#painel a{color:var(--ac)}
+#modal-arte{position:fixed;inset:0;z-index:20;background:#000a;backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:24px}
+.modal-box{width:min(920px,100%);max-height:88vh;display:flex;flex-direction:column;gap:12px;padding:20px;border-radius:16px;background:color-mix(in srgb,var(--pn) 95%,transparent);border:1px solid #fff2;overflow:hidden}
+.modal-topo{display:flex;align-items:center;gap:10px}.modal-topo h3{margin:0;flex:1}
+.modal-linha{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.modal-linha input{flex:1;min-width:180px}
+#arte-jogos{display:flex;gap:6px;flex-wrap:wrap}#arte-jogos button{font-size:13px;padding:6px 12px}
+#arte-grade{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;min-height:140px;padding:4px}
+#arte-grade.wide{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+.arte-op{padding:0;border-radius:8px;overflow:hidden;background:#0005;border:2px solid transparent;aspect-ratio:2/3}
+#arte-grade.wide .arte-op{aspect-ratio:16/9}
+.arte-op:hover{border-color:var(--ac)}.arte-op img{width:100%;height:100%;object-fit:cover;display:block}
+.arte-op.logo img{object-fit:contain;padding:8px}
+#arte-msg{font-size:13px;opacity:.85;min-height:18px}
 .ficha:empty{display:none}.ficha small{color:var(--ac);font-size:11px;font-weight:700;letter-spacing:1.5px}.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.tags span{padding:4px 10px;border-radius:8px;background:#8882;border:1px solid #8883;font-size:13px}
 </style></head><body>
 <div id="fundo"></div>
@@ -75,7 +88,11 @@ button:not(.capa):active{filter:brightness(.8);scale:.95}
 <small>Se a janela de login da Epic não funcionar: <a href="#" id="nav-epic">abra o login no navegador</a>, copie o texto da página final (ou só o "authorizationCode") e cole abaixo.</small>
 <input id="cod-epic" placeholder="Código de autorização da Epic"><button id="ok-epic">Usar código</button>
 <div class="conta"><b>GOG</b><span id="st-gog"></span><button id="in-gog">Entrar</button><button id="out-gog" hidden>Sair</button></div>
-<small>O login fica guardado no Cofre de Credenciais do Windows.</small></div>
+<small>O login fica guardado no Cofre de Credenciais do Windows.</small>
+<h3>SteamGridDB (Trocar arte)</h3>
+<div class="conta"><b>API Key</b><span id="st-sgdb"></span><button id="out-sgdb" hidden>Remover</button></div>
+<input id="sgdb-chave" type="password" placeholder="Chave da API do SteamGridDB"><button id="save-sgdb">Salvar chave SteamGridDB</button>
+<small>Pegue grátis em steamgriddb.com &gt; Preferences &gt; API. Fica salva no Cofre de Credenciais do Windows.</small></div>
 <div id="s2" hidden><h2>Aparência</h2><b>Tema</b><select id="tema"></select></div>
 <div id="s3" hidden><h2>Adicionar jogo</h2><input id="mnome" placeholder="Nome"><input id="mexe" placeholder="Caminho do .exe"><button id="add">Adicionar</button></div>
 <div id="s4" hidden><h2>Armazenamento</h2><div id="discos"></div></div>
@@ -115,8 +132,10 @@ function escolher(i){
  $("grade").children[sel].scrollIntoView({block:"nearest"});
  $("nome").textContent=j.nome;$("selo").textContent=j.launcher;$("selo").style.setProperty("--m",cores[j.launcher]);
  $("horas").textContent=j.minutos!=null?`${(j.minutos/60).toLocaleString("pt-BR",{maximumFractionDigits:1})} h jogadas`:"";
- $("arte").style.backgroundImage=$("fundo").style.backgroundImage=j.appid?hero(j.appid):j.hero?`url("${j.hero}")`:"";
- if(j.appid)foto($("logo"),j.appid,"logo","logo.png");else if(j.logo){$("logo").onerror=()=>$("logo").hidden=true;$("logo").hidden=false;$("logo").src=j.logo}
+ $("arte").style.backgroundImage=$("fundo").style.backgroundImage=j.customHero?`url("${j.customHero}")`:j.appid?hero(j.appid):j.hero?`url("${j.hero}")`:"";
+ if(j.customLogo){$("logo").onerror=()=>$("logo").hidden=true;$("logo").hidden=false;$("logo").src=j.customLogo}
+ else if(j.appid)foto($("logo"),j.appid,"logo","logo.png");
+ else if(j.logo){$("logo").onerror=()=>$("logo").hidden=true;$("logo").hidden=false;$("logo").src=j.logo}
  detalhes(j);
 }
 function paralaxe(e){const c=e.currentTarget,r=c.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;
@@ -128,7 +147,8 @@ function desenhar(){
  $("grade").replaceChildren(...lista.map((j,i)=>{
   const c=document.createElement("button"),fx=document.createElement("span"),qd=document.createElement("span");
   c.className=j.instalado?"capa":"capa fora";c.style.setProperty("--m",cores[j.launcher]);fx.className="faixa";fx.textContent=j.launcher.toUpperCase();qd.className="quadro";qd.textContent=j.nome;
-  if(j.appid){const img=new Image();img.alt=j.nome;img.loading="lazy";foto(img,j.appid,"capa","library_600x900.jpg");qd.append(img)}
+  if(j.customCapa){const img=new Image();img.alt=j.nome;img.loading="lazy";img.onerror=()=>img.hidden=true;img.src=j.customCapa;qd.append(img)}
+  else if(j.appid){const img=new Image();img.alt=j.nome;img.loading="lazy";foto(img,j.appid,"capa","library_600x900.jpg");qd.append(img)}
   else if(j.capa){const img=new Image();img.alt=j.nome;img.loading="lazy";img.onerror=()=>img.hidden=true;img.src=j.capa;qd.append(img)}
   c.append(fx,qd);if(tab===2)c.append(el("span",delta(j)?"+"+horas(delta(j)):"jogado no mês","faixa"));c.onclick=()=>escolher(i);c.onmousemove=paralaxe;c.onmouseleave=()=>["--rx","--ry","--px","--py"].forEach(p=>c.style.removeProperty(p));return c}));
  escolher(0);
@@ -222,7 +242,8 @@ $("fechar").onclick=()=>$("painel").hidden=true;
 // Junta a lista das contas com a local: completa o que falta (capas, horas, detalhes) sem duplicar
 function misturar(base,lst){const m=new Map(base.map(j=>[j.chave,j]));for(const j of lst){const o=m.get(j.chave);if(!o){base.push(j);m.set(j.chave,j)}else for(const k of["capa","hero","logo","dev","lancamento","minutos","instalar"])o[k]??=j[k]}}
 async function mostrar(base){
- todos=base.map(j=>({...j}));
+ const arts=await invoke("artes_personalizadas").catch(()=>({}));
+ todos=base.map(j=>{const a=arts[j.chave];return {...j,customCapa:a?.capa,customHero:a?.hero,customLogo:a?.logo}});
  $("diag").textContent="Jogos: "+["Steam","Epic","GOG","Manual"].map(l=>{const t=todos.filter(j=>j.launcher===l);return `${l} ${t.length} (${t.filter(j=>j.instalado).length} instalados)`}).join(" · ");
  const k=lista[sel]?.chave;await juntar();resumo();desenhar();const i=lista.findIndex(j=>j.chave===k);if(i>0)escolher(i);
 }
