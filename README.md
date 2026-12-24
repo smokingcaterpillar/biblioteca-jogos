@@ -13,7 +13,8 @@ Aplicativo desktop em **Rust + Tauri** para reunir jogos da **Steam**, **Epic Ga
   - Importa horas registradas pela Steam (`localconfig.vdf` / API) e pela Epic (`playtime`).
   - Monitora processos abertos para jogos fora da Steam e guarda o histórico em `%APPDATA%\biblioteca-jogos-sessoes.json`.
   - Aba **Resumo do mês** mostra os jogos e horas registradas no mês atual.
-- **Painel de detalhes:** capa, hero, logo, tempo jogado, espaço em disco, status, conquistas da Steam, desenvolvedora, data de lançamento, última notícia, botão **Jogar / Instalar** e botão de abrir pasta local.
+- **Trocar arte (SteamGridDB / local):** botão **Trocar arte** no painel do jogo para substituir **capa** (600x900), **hero** e **logo** direto pela API do SteamGridDB, por URL (`https://`) ou por arquivo local (`.png`, `.jpg`, `.webp`, `.gif`).
+- **Painel de detalhes:** capa, hero, logo, tempo jogado, espaço em disco, status, conquistas da Steam, desenvolvedora, data de lançamento, última notícia, botão **Jogar / Instalar**, **Trocar arte** e botão de abrir pasta local.
 - **Coleções e status:** barra horizontal de coleções personalizadas (ex.: `Favoritos`) e status por jogo (`Jogando`, `Zerado`, `Na fila`, `Abandonei`).
 - **Notícias:** anúncios oficiais da Steam filtrados para português e inglês.
 - **Promoções:** aba com ofertas da Steam e destaque (★) para jogos da sua lista de desejos.
@@ -30,7 +31,7 @@ Aplicativo desktop em **Rust + Tauri** para reunir jogos da **Steam**, **Epic Ga
 
 ## Como instalar e executar
 
-1. Baixe `biblioteca-jogos-windows-v9.zip` na aba **Releases**.
+1. Baixe `biblioteca-jogos-windows-v10.zip` na aba **Releases**.
 2. Extraia os dois arquivos (`biblioteca-jogos.exe` e `WebView2Loader.dll`) na **mesma pasta**.
 3. Abra `biblioteca-jogos.exe`.
    - Caso o Windows exiba o aviso do SmartScreen (o executável não possui assinatura digital), clique em **Mais informações > Executar assim mesmo**.
@@ -62,9 +63,21 @@ Abra o app e clique no botão **⚙ (Configurações) > Conta**.
 
 > Para desconectar Epic ou GOG, clique em **Sair** ao lado da respectiva loja.
 
+### SteamGridDB (Trocar arte)
+1. Crie uma conta gratuita em `https://www.steamgriddb.com`.
+2. Acesse **Preferences > API** e gere sua **API Key**.
+3. No **Games-Shelf**, abra **⚙ (Configurações) > Conta**.
+4. Cole a chave no campo **Chave da API do SteamGridDB** e clique em **Salvar chave SteamGridDB**.
+5. Selecione qualquer jogo na biblioteca e clique em **Trocar arte** no painel direito:
+   - Escolha a aba **Capa**, **Hero** ou **Logo**.
+   - Selecione o jogo certo nos resultados da SteamGridDB e clique na imagem desejada para aplicar.
+   - Sem chave (ou para imagens próprias), você também pode colar uma URL `https://` ou o caminho de um arquivo local (`.png`, `.jpg`, `.webp`, `.gif`) e clicar em **Aplicar**.
+   - Clique em **Restaurar padrão** para remover as artes personalizadas daquele jogo.
+
 ## Segurança e dados locais
 
-- **Tokens da Epic e GOG:** armazenados no **Cofre de Credenciais do Windows** (via crate `keyring`), não em texto puro.
+- **Tokens da Epic e GOG e chave da SteamGridDB:** armazenados no **Cofre de Credenciais do Windows** (via crate `keyring`), não em texto puro.
+- **Artes personalizadas:** `%APPDATA%\biblioteca-jogos-artes.json` (e cópias locais em `%APPDATA%\biblioteca-jogos-artes\`)
 - **Cache de capas e metadados:** `%APPDATA%\biblioteca-jogos-meta.json`
 - **Histórico de sessões:** `%APPDATA%\biblioteca-jogos-sessoes.json`
 
