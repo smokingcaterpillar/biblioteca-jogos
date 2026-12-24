@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod extras;
 mod contas;
+mod artes;
 use tauri::{menu::{Menu, MenuItem}, tray::TrayIconBuilder, Manager};
 use serde::Serialize;
 use serde_json::Value;
@@ -188,6 +189,9 @@ fn achar(dir: &Path, nomes: &[&str]) -> Option<PathBuf> {
 }
 
 fn imagem(caminho: &str) -> Option<Vec<u8>> {
+    if let Some(nome) = caminho.strip_prefix("/custom/") {
+        return artes::ler_custom(nome);
+    }
     let (id, tipo) = caminho.trim_start_matches('/').split_once('/')?;
     let id: u32 = id.parse().ok()?;
     let nomes: &[&str] = match tipo {
@@ -208,7 +212,7 @@ fn main() {
             let r = tauri::http::Response::builder();
             match imagem(req.uri().path()) { Some(b) => r.body(b), None => r.status(404).body(Vec::new()) }.unwrap()
         })
-        .invoke_handler(tauri::generate_handler![listar_jogos, jogar, abrir, noticias, possuidos, conquistas, instalar, executar, discos, extras::sessoes, extras::detalhe, extras::promocoes, extras::abrir_pasta, extras::tela_cheia, extras::iniciar_com_windows, contas::entrar, contas::epic_codigo, contas::contas, contas::sair, contas::conta_epic, contas::conta_gog])
+        .invoke_handler(tauri::generate_handler![listar_jogos, jogar, abrir, noticias, possuidos, conquistas, instalar, executar, discos, extras::sessoes, extras::detalhe, extras::promocoes, extras::abrir_pasta, extras::tela_cheia, extras::iniciar_com_windows, contas::entrar, contas::epic_codigo, contas::contas, contas::sair, contas::conta_epic, contas::conta_gog, artes::sgdb_status, artes::sgdb_salvar, artes::sgdb_buscar_jogos, artes::sgdb_buscar_artes, artes::artes_personalizadas, artes::arte_definir, artes::arte_limpar])
         .setup(|app| {
             let a = MenuItem::with_id(app, "abrir", "Abrir", true, None::<&str>)?;
             let s = MenuItem::with_id(app, "sair", "Sair", true, None::<&str>)?;
